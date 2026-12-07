@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id_user      Int    @id @default(autoincrement())
+  username     String @unique
+  password     String
+  nama_pemilik String
+
+  @@map("users")
+}
+
+// Kategori bersifat dinamis: penjual bebas menambah jenis barang baru kapan saja
+model Kategori {
+  id_kategori   Int      @id @default(autoincrement())
+  nama_kategori String   @unique
+  barang        Barang[]
+
+  @@map("kategori")
+}
+
+model Barang {
+  id_barang        Int               @id @default(autoincrement())
+  id_kategori      Int
+  nama_barang      String
+  harga_modal      Int
+  harga_jual       Int
+  stok_gudang      Int               @default(0)
+  stok_tersedia    Int               @default(0)
+  batas_minimum    Int               @default(5)
+  kategori         Kategori          @relation(fields: [id_kategori], references: [id_kategori], onDelete: Restrict)
+  mutasi_stok      MutasiStok[]
+  detail_transaksi DetailTransaksi[]
+
+  @@map("barang")
+}
+
+model MutasiStok {
+  id_mutasi      Int      @id @default(autoincrement())
+  id_barang      Int
+  jenis_mutasi   String   // "MASUK_MINGGUAN" | "PINDAH_GUDANG" | "BARANG_RUSAK"
+  jumlah         Int
+  tanggal_mutasi DateTime // Diinput manual atau otomatis tanggal hari ini
+  keterangan     String?
+  barang         Barang   @relation(fields: [id_barang], references: [id_barang], onDelete: Cascade)
+
+  @@map("mutasi_stok")
+}
+
+model Transaksi {
+  id_transaksi      Int               @id @default(autoincrement())
+  tanggal_transaksi DateTime          @default(now())
+  total_harga       Int
+  diskon_spontan    Int               @default(0)
+  total_akhir       Int
+  metode_bayar      String            // "CASH" | "QRIS" | "DANA" | "BON"
+  uang_bayar        Int               @default(0)
+  kembalian         Int               @default(0)
+  detail_transaksi  DetailTransaksi[]
+  piutang_bon       PiutangBon?
+
+  @@map("transaksi")
+}
+
+model DetailTransaksi {
+  id_detail    Int       @id @default(autoincrement())
+  id_transaksi Int
+  id_barang    Int
+  jumlah_beli  Int
+  harga_satuan Int
+  subtotal     Int
+  transaksi    Transaksi @relation(fields: [id_transaksi], references: [id_transaksi], onDelete: Cascade)
+  barang       Barang    @relation(fields: [id_barang], references: [id_barang])
+
+  @@map("detail_transaksi")
+}
+
+model PiutangBon {
+  id_bon         Int       @id @default(autoincrement())
+  id_transaksi   Int       @unique
+  nama_pelanggan String
+  nominal_hutang Int
+  status_lunas   Boolean   @default(false)
+  tanggal_bon    DateTime  @default(now())
+  transaksi      Transaksi @relation(fields: [id_transaksi], references: [id_transaksi], onDelete: Cascade)
+
+  @@map("piutang_bon")
+}
